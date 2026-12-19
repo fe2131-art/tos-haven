@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- PROVISIONAL DRAFT icon, self-made (not the upstream logo):
+       teal rounded square with a white chat bubble and three dots. -->
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#0e7490"/>
+  <path d="M32 14c-10 0-18 7-18 16 0 5 2.5 9.4 6.4 12.3L18 50l8.4-4.2c1.8.5 3.7.7 5.6.7 10 0 18-7 18-16S42 14 32 14z" fill="#ffffff"/>
+  <circle cx="24" cy="30" r="3" fill="#0e7490"/>
+  <circle cx="32" cy="30" r="3" fill="#0e7490"/>
+  <circle cx="40" cy="30" r="3" fill="#0e7490"/>
+</svg>
