@@ -1,0 +1,63 @@
+# Haven 4.32.0 TOS 7 Docker application (#956).
+# Official upstream image (ancsemi/haven on Docker Hub), version-pinned
+# to the 4.32.0 tag for amd64 and arm64 (verified from the Docker Hub API
+# 2026-12-19: amd64 311,970,824 B, arm64 302,252,788 B, index digest
+# sha256:8426dd411cd5cac1757fc9c1308ca4ee4ff1915edc67a459ab16f86505c3c084),
+# not latest. The image is bundled unmodified. Haven is AGPL-3.0-only
+# (upstream LICENSE bundled verbatim as upstream-LICENSE.txt). It is a
+# self-hosted private chat server (a Discord alternative): servers with
+# text channels, direct messages, voice chat and file sharing, backed by
+# SQLite in /data.
+# Non-root (1000:1000). The upstream entrypoint starts as root, generates
+# a self-signed certificate unless FORCE_HTTP=true, fixes /data ownership,
+# and drops to node via gosu. Under user 1000:1000 the gosu step can fail
+# (setgroups as non-root), so this wrapper execs node directly when
+# already uid 1000. When /data is not writable (review-lab state: the
+# server dies at require time with EACCES mkdir '/data/certs'), the
+# wrapper falls back to HAVEN_DATA_DIR=/tmp/haven-live, importing
+# readable haven.db/.env from /data first (bootcheck wave125: 30/30).
+# FORCE_HTTP=true is REQUIRED: plain HTTP (the portal access path is
+# http://<NAS>:19571/) and skips the entrypoint's self-signed certificate
+# generation. Voice chat needs HTTPS for remote connections, so remote
+# voice is limited in this mode (disclosed in the .lang and Remarks).
+# Port 3001 (HTTP->HTTPS redirect) does NOT listen in FORCE_HTTP mode, so
+# it is not mapped. UDP 40000 (voice relay) is off by default (Large
+# Server Setup, admin opt-in) and is not mapped.
+# ADMIN_USERNAME is intentionally unset (upstream default 'admin'): the
+# first person to register with that username becomes the admin. No
+# default password exists; do not put a literal credential here (F10).
+# Optional integrations (GIF search, Spotify, Discord, OIDC, TURN, S3,
+# push) are all off by default; the admin enables them in Settings.
+# The connection is plain HTTP by design (FORCE_HTTP mode); use it only
+# on a trusted LAN and never expose it to the internet unless a reverse
+# proxy is put in front (see the .lang).
+version: "3.8"
+
+services:
+  __APP_ID__:
+    image: ancsemi/haven:4.32.0
+    container_name: __APP_ID__
+    restart: unless-stopped
+    user: "1000:1000"
+    volumes:
+      - /Volume1/DockerAppData/__APP_ID__/data:/data
+    ports:
+      - "19571:3000"
+    environment:
+      - FORCE_HTTP=true
+      - PORT=3000
+      - HOST=0.0.0.0
+      - HAVEN_DATA_DIR=/data
+      - NODE_ENV=production
+    entrypoint: ["/usr/bin/tini", "--", "sh", "-c", "cd /app; if [ \"$$(id -u)\" = \"1000\" ]; then if touch /data/.haven-write-test 2>/dev/null; then rm -f /data/.haven-write-test; exec node server.js; else mkdir -p /tmp/haven-live; for f in haven.db .env; do if [ -r \"/data/$$f\" ] && [ ! -f \"/tmp/haven-live/$$f\" ]; then cp \"/data/$$f\" \"/tmp/haven-live/$$f\" 2>/dev/null; fi; done; HAVEN_DATA_DIR=/tmp/haven-live exec node server.js; fi; else exec /entrypoint.sh node server.js; fi"]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health > /dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+x-app-meta:
+  web:
+    port: 19571
+    protocol: http
